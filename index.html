@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prism Reverb</title>
+<style>
+  :root { --page:#100f0f; --tile:#252423; --panel:#363534; --rule:#4e4d4c; --muted:#bebdbc; --text:#e8e7e6;
+          --emph:#fbfaf9; --accent:#00bbff; --quantum:#c58cff; --bad:#ff6050; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:14px/1.45 Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { margin:0; font-size:28px; font-weight:600; color:var(--emph); }
+  .sub { color:var(--muted); margin:2px 0 18px; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); margin:0 0 10px; font-weight:600; }
+  .grid { display:grid; grid-template-columns:340px 1fr; gap:16px; align-items:start; }
+  @media (max-width: 860px) { .grid { grid-template-columns:1fr; } }
+  .card { background:var(--tile); border-radius:10px; padding:14px; margin-bottom:16px; }
+  label.row { display:grid; grid-template-columns:96px 1fr 54px; gap:8px; align-items:center; margin:7px 0; }
+  label.row span:last-child { text-align:right; font-family:ui-monospace,Menlo,monospace; color:var(--emph); font-size:12px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  select, input[type=number], input[type=password] { width:100%; background:var(--panel); color:var(--emph); border:1px solid var(--rule); border-radius:6px; padding:5px 7px; font:inherit; }
+  button { background:var(--accent); color:#000; border:0; border-radius:7px; padding:8px 12px; font:600 13px inherit; cursor:pointer; font-family:inherit; }
+  button.ghost { background:var(--panel); color:var(--text); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .hint { color:var(--muted); font-size:12px; margin-top:6px; }
+  .status { font-size:12.5px; margin-top:8px; color:var(--muted); min-height:1.2em; }
+  .status.bad { color:var(--bad); }
+  #drop { border:1.5px dashed var(--rule); border-radius:10px; padding:22px; text-align:center; color:var(--muted); cursor:pointer; }
+  #drop.over { border-color:var(--accent); color:var(--emph); }
+  .seg { display:inline-flex; background:var(--panel); border-radius:7px; overflow:hidden; }
+  .seg button { background:transparent; color:var(--text); border-radius:0; padding:5px 14px; }
+  .seg button.on { background:var(--accent); color:#000; }
+  canvas { width:100%; display:block; background:var(--tile); border-radius:8px; }
+  .plots { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .players { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  @media (max-width: 860px) { .plots, .players { grid-template-columns:1fr; } }
+  .player h3 { margin:0 0 6px; font-size:11px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); font-weight:600; }
+  audio { width:100%; }
+  .player a { color:var(--accent); font-size:12px; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:14px; }
+  .stat div:first-child { font-size:10.5px; text-transform:uppercase; letter-spacing:.7px; color:var(--muted); }
+  .stat div:last-child { font-family:ui-monospace,Menlo,monospace; color:var(--emph); }
+  details { color:var(--muted); font-size:13px; }
+  details p { margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Prism Reverb</h1>
+  <div class="sub">A reverb whose walls are a quantum stack of layers. Moth's Prism Shader engine on Atlas V2 (simulated), turned into sound.</div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>1 · Your audio</h2>
+        <div id="drop">Drop an audio file here, or click to choose<input id="file" type="file" accept="audio/*" hidden></div>
+        <div class="status" id="audioStatus"></div>
+      </div>
+
+      <div class="card">
+        <h2>2 · Quantum stack</h2>
+        <div style="margin:4px 0 8px">Atlas&nbsp; <span class="seg" id="platform"><button data-v="v1" class="on">V1 production</button><button data-v="v2">V2 staging</button></span></div>
+        <label class="row"><span>Style</span><select id="style">
+          <option>peaked</option><option>frustrated</option><option>3-body</option><option>constrained</option></select><span></span></label>
+        <label class="row"><span>Layers</span><input id="layers" type="range" min="1" max="4" step="1" value="2"><span></span></label>
+        <label class="row"><span>Rays</span><input id="incoming_rays" type="range" min="1" max="10" step="1" value="8"><span></span></label>
+        <label class="row"><span>Reflectance</span><input id="reflectance" type="range" min="0" max="1" step="0.05" value="0.2"><span></span></label>
+        <label class="row"><span>Interaction</span><input id="interaction" type="range" min="-2" max="2" step="0.25" value="1"><span></span></label>
+        <label class="row" id="passRow"><span>Passcode</span><input id="passcode" type="password" placeholder="only if asked"><span></span></label>
+        <div class="btns">
+          <button id="run">Run on Atlas V1 (about 1 min)</button>
+          <button class="ghost" id="loadPreset">Load preset</button>
+          <button class="ghost" id="savePreset">Download preset</button>
+          <input id="presetFile" type="file" accept=".json,application/json" hidden>
+        </div>
+        <div class="status" id="jobStatus"></div>
+        <div class="hint">Changing the stack runs a new simulated job. Settings you've already run come back instantly. V1 runs <code>entanglement-shader-v1</code>. V2 runs <code>entanglement-shader-staging</code> and only works on Moth's Tailscale.</div>
+      </div>
+
+      <div class="card">
+        <h2>3 · Reverb (instant)</h2>
+        <div style="margin:4px 0 8px">Curve&nbsp; <span class="seg" id="curve"><button data-v="R" class="on">R reflect</button><button data-v="T">T transmit</button></span></div>
+        <label class="row"><span>Angle</span><input id="angle_deg" type="range" min="0" max="90" step="1" value="0"><span></span></label>
+        <label class="row"><span>Quantum</span><input id="quantum" type="range" min="0" max="300" step="5" value="100"><span></span></label>
+        <label class="row"><span>Gap</span><input id="gap_ms" type="range" min="0.5" max="20" step="0.5" value="3"><span></span></label>
+        <label class="row"><span>Decay</span><input id="decay_s" type="range" min="0.2" max="10" step="0.1" value="2"><span></span></label>
+        <label class="row"><span>Damping</span><input id="damping" type="range" min="0" max="100" step="1" value="30"><span></span></label>
+        <label class="row"><span>Width</span><input id="width" type="range" min="0" max="100" step="1" value="25"><span></span></label>
+        <label class="row"><span>Pre-delay</span><input id="predelay_ms" type="range" min="0" max="200" step="1" value="20"><span></span></label>
+        <label class="row"><span>Mix</span><input id="mix" type="range" min="0" max="100" step="1" value="35"><span></span></label>
+        <label class="row"><span>Seed</span><input id="seed" type="range" min="1" max="50" step="1" value="1"><span></span></label>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>4 · Listen</h2>
+        <div class="players">
+          <div class="player"><h3>Dry</h3><audio id="pDry" controls></audio><a id="dDry" download>download</a></div>
+          <div class="player"><h3>Classical only</h3><audio id="pCls" controls></audio><a id="dCls" download>download</a></div>
+          <div class="player"><h3 id="qLabel">Quantum</h3><audio id="pQ" controls></audio><a id="dQ" download>download</a> · <a id="dIR" download>IR</a></div>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="status" id="renderStatus"></div>
+      </div>
+
+      <div class="card">
+        <h2>5 · What the quantum stack does</h2>
+        <div class="plots">
+          <canvas id="cPhase" height="260"></canvas>
+          <canvas id="cTable" height="260"></canvas>
+          <canvas id="cPrism" height="260"></canvas>
+          <canvas id="cRT" height="260"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <details>
+          <summary>How it works</summary>
+          <p>The Prism Shader engine simulates light passing through a stack of thin conducting sheets, where rays entangle through a shared surface. It returns how much is reflected (R) and transmitted (T) at every angle of incidence and every <i>inter-layer phase</i> φ.</p>
+          <p>A sound of frequency f crossing a gap τ picks up phase φ = 2π·f·τ. So each frequency reads the curve at its own phase, and that sets how long it rings: energy after n bounces is Rⁿ, so the decay time goes as 1 / −ln R. Like a prism splitting light into colours, the stack splits the tail into frequencies that ring and frequencies that die.</p>
+          <p>R and T are a <b>classical</b> part (flat) plus a <b>quantum</b> part from entanglement (it wiggles, and averages to zero round the circle). <i>Quantum</i> scales that part, and <i>Classical only</i> is the same reverb with it removed, so you can hear what entanglement adds.</p>
+          <p>Only the stack runs on Atlas. The reverb is built and applied in your browser, so it's instant and your audio never leaves your computer.</p>
+        </details>
+      </div>
+    </div>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

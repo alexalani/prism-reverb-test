@@ -1,0 +1,9 @@
+{
+  "name": "prism-reverb",
+  "private": true,
+  "type": "module",
+  "description": "A reverb whose walls are a quantum stack of layers (Moth Prism Shader on Atlas V2).",
+  "dependencies": {
+    "fflate": "^0.8.2"
+  }
+}
